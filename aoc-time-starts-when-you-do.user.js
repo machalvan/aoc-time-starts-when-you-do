@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AoC Time Starts When You Do
 // @namespace    https://github.com/machalvan/aoc-time-starts-when-you-do
-// @version      2.7.2
+// @version      2.7.3
 // @description  Times your Advent of Code solves from when you first open each puzzle, and scores your private leaderboards by those times.
 // @author       Marcus Hansson
 // @homepageURL  https://github.com/machalvan/aoc-time-starts-when-you-do
@@ -198,7 +198,8 @@
   // ---------------------------------------------------------------------------
 
   async function onPuzzlePage(year, day, memberId) {
-    if (!document.querySelector('article.day-desc')) return;
+    const skip = (reason) => console.info(`${LOG_PREFIX} Not recording a start for ${year} day ${day}: ${reason}`);
+    if (!document.querySelector('article.day-desc')) return skip('no puzzle on this page');
 
     const form = document.querySelector('form[action$="answer"]');
     form?.addEventListener('submit', () => {
@@ -207,13 +208,16 @@
     });
 
     const openedKey = `opened:${memberId}:${year}-${day}`;
-    if (GM_getValue(openedKey)) return;
+    if (GM_getValue(openedKey)) return skip('already recorded');
     // Days that unlocked before the script first ran use the midnight fallback.
-    if (unlockAt(year, day) < firstRunAt) return;
-    if (document.querySelector('main').textContent.includes('Your puzzle answer was')) return;
+    if (unlockAt(year, day) < firstRunAt) {
+      return skip(`the puzzle unlocked before the script first ran (${new Date(firstRunAt).toISOString()})`);
+    }
+    if (document.querySelector('main').textContent.includes('Your puzzle answer was')) return skip('Part A is already solved');
 
     await callOrQueue('record_open', { p_member_id: memberId, p_year: year, p_day: day });
     GM_setValue(openedKey, true);
+    console.info(`${LOG_PREFIX} Recorded the start of ${year} day ${day} for member #${memberId}`);
   }
 
   async function onAnswerPage(year, day, memberId) {
@@ -229,6 +233,7 @@
     if (GM_getValue(solvedKey)) return;
     await callOrQueue('record_solve', { p_member_id: memberId, p_year: year, p_day: day, p_part: part });
     GM_setValue(solvedKey, true);
+    console.info(`${LOG_PREFIX} Recorded the Part ${part === 1 ? 'A' : 'B'} solve of ${year} day ${day} for member #${memberId}`);
   }
 
   // ---------------------------------------------------------------------------
