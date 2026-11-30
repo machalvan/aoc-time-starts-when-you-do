@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AoC personal timer
 // @namespace    https://github.com/machalvan/aoc-personal-timer
-// @version      1.0.0
+// @version      1.0.1
 // @description  Times your Advent of Code solves from when you first open each puzzle, and shows everyone's times on our private leaderboard.
 // @author       Marcus Hansson
 // @homepageURL  https://github.com/machalvan/aoc-personal-timer
@@ -17,9 +17,9 @@
   'use strict';
 
   const CONFIG = {
-    supabaseUrl: 'https://YOUR-PROJECT.supabase.co',
-    supabaseKey: 'YOUR-PUBLISHABLE-KEY',
-    leaderboardId: 'YOUR-LEADERBOARD-ID',
+    supabaseUrl: 'https://wiglcecwkgqhysnyjppg.supabase.co',
+    supabaseKey: 'sb_publishable_VCcfxOlhNIPDnKthsJ5pyg_CCAtezGG',
+    leaderboardId: '1518258',
   };
 
   // AoC asks clients not to request leaderboard JSON more than once per 15 minutes.
