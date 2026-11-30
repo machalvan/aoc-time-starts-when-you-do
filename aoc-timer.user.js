@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         AoC personal timer
 // @namespace    https://github.com/machalvan/aoc-personal-timer
-// @version      1.0.1
-// @description  Times your Advent of Code solves from when you first open each puzzle, and shows everyone's times on our private leaderboard.
+// @version      1.1.0
+// @description  Times your Advent of Code solves from when you first open each puzzle, and shows everyone's times on your private leaderboards.
 // @author       Marcus Hansson
 // @homepageURL  https://github.com/machalvan/aoc-personal-timer
 // @match        https://adventofcode.com/*
@@ -19,16 +19,13 @@
   const CONFIG = {
     supabaseUrl: 'https://wiglcecwkgqhysnyjppg.supabase.co',
     supabaseKey: 'sb_publishable_VCcfxOlhNIPDnKthsJ5pyg_CCAtezGG',
-    leaderboardId: '1518258',
   };
 
   // AoC asks clients not to request leaderboard JSON more than once per 15 minutes.
   const LEADERBOARD_CACHE_MS = 15 * 60 * 1000;
   const MEMBER_LOOKUP_THROTTLE_MS = 10 * 60 * 1000;
 
-  const configured = ![CONFIG.supabaseUrl, CONFIG.supabaseKey, String(CONFIG.leaderboardId)].some((v) =>
-    v.includes('YOUR-'),
-  );
+  const LEADERBOARD_PATH = /^\/(\d{4})\/leaderboard\/private\/view\/(\d+)\/?$/;
 
   if (!GM_getValue('firstRunAt')) GM_setValue('firstRunAt', Date.now());
   const firstRunAt = GM_getValue('firstRunAt');
@@ -156,11 +153,6 @@
     return user?.firstChild?.textContent.trim() || null;
   }
 
-  function currentEventYear() {
-    const now = new Date();
-    return now.getUTCMonth() === 11 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
-  }
-
   async function lookUpMemberId(userName) {
     const anonymous = userName?.match(/anonymous user #(\d+)/);
     if (anonymous) return Number(anonymous[1]);
@@ -172,8 +164,9 @@
     const fromSettings = settingsHtml.match(/anonymous user #(\d+)/);
     if (fromSettings) return Number(fromSettings[1]);
 
-    if (!userName) return null;
-    const { data } = await getLeaderboard(currentEventYear(), CONFIG.leaderboardId);
+    const leaderboard = location.pathname.match(LEADERBOARD_PATH);
+    if (!userName || !leaderboard) return null;
+    const { data } = await getLeaderboard(Number(leaderboard[1]), leaderboard[2]);
     const matches = Object.values(data.members).filter((m) => m.name === userName);
     return matches.length === 1 ? matches[0].id : null;
   }
@@ -382,10 +375,6 @@
 
   async function main() {
     addStyles();
-    if (!configured) {
-      setStatus('error', 'timer: not configured', 'The script is missing its Supabase or leaderboard settings.');
-      return;
-    }
     if (!isLoggedIn()) {
       setStatus('warn', 'timer: log in', 'Log in to Advent of Code so the timer knows who you are.');
       return;
@@ -406,7 +395,7 @@
         await onPuzzlePage(Number(match[1]), Number(match[2]), memberId);
       } else if (memberId && (match = path.match(/^\/(\d{4})\/day\/(\d{1,2})\/answer\/?$/))) {
         await onAnswerPage(Number(match[1]), Number(match[2]), memberId);
-      } else if ((match = path.match(/^\/(\d{4})\/leaderboard\/private\/view\/(\d+)\/?$/)) && match[2] === String(CONFIG.leaderboardId)) {
+      } else if ((match = path.match(LEADERBOARD_PATH))) {
         await onLeaderboardPage(Number(match[1]), match[2], memberId);
       }
     } catch (e) {

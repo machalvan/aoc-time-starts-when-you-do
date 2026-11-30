@@ -1,6 +1,6 @@
 # AoC personal timer
 
-A userscript that times your [Advent of Code](https://adventofcode.com) solves from when **you** first open each puzzle, instead of from midnight EST. Everyone's times show up at the top of our private leaderboard page.
+A userscript that times your [Advent of Code](https://adventofcode.com) solves from when **you** first open each puzzle, instead of from midnight EST. Everyone's times show up at the top of any private leaderboard page. Members who don't use the script are counted from midnight.
 
 ## Install (2 minutes)
 
@@ -21,7 +21,7 @@ On Firefox, install [Tampermonkey for Firefox](https://addons.mozilla.org/firefo
 
 - Open the puzzle in the browser that has the script, **before** looking at it anywhere else (phone, another browser, or a tool that downloads your input). Your timer starts the first time you open it.
 - Submit answers on the website as usual.
-- See everyone's times at the top of our private leaderboard page.
+- See everyone's times at the top of your private leaderboard page.
 
 Days that unlocked before you installed the script count from midnight EST, and are marked with †.
 
@@ -55,7 +55,6 @@ It's trust-based: nothing stops someone from looking at a puzzle elsewhere first
 3. In `aoc-timer.user.js`, fill in `CONFIG`:
    - `supabaseUrl`: *Project Settings* → *Data API* → Project URL.
    - `supabaseKey`: *Project Settings* → *API Keys* → the publishable key (or the legacy `anon` key).
-   - `leaderboardId`: the number at the end of the private leaderboard URL.
 4. Bump `@version` whenever you change the script, then push to `main`. Tampermonkey only updates when the version increases.
 
 The publishable key is meant to be public. The database only allows reading times and recording opens and solves through the two functions in the schema.
