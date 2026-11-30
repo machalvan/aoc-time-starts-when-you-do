@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AoC Time Starts When You Do
 // @namespace    https://github.com/machalvan/aoc-time-starts-when-you-do
-// @version      2.4.0
+// @version      2.5.0
 // @description  Times your Advent of Code solves from when you first open each puzzle, and scores your private leaderboards by those times.
 // @author       Marcus Hansson
 // @homepageURL  https://github.com/machalvan/aoc-time-starts-when-you-do
@@ -60,13 +60,13 @@
       #aoc-tswyd th.day, #aoc-tswyd td.day { text-align: right; padding-right: 1em; }
       #aoc-tswyd th.day a { text-decoration: none; }
       #aoc-tswyd td.score { color: #ffffff; }
-      #aoc-tswyd td.day .medal { display: inline-block; width: 1.5em; text-align: center; }
+      #aoc-tswyd .medal { display: inline-block; width: 1.5em; text-align: center; }
       #aoc-tswyd .part-a, #aoc-tswyd .star-a { color: #9999cc; }
       #aoc-tswyd .part-b, #aoc-tswyd .star-b { color: #ffff66; }
       #aoc-tswyd .star-none { color: #333366; }
       #aoc-tswyd .star-locked { color: #333340; }
       #aoc-tswyd .quiet { color: #666666; }
-      #aoc-tswyd tr.me td.name { color: #ffffff; text-shadow: 0 0 5px #ffffff; }
+      #aoc-tswyd tr.me td.name, #aoc-tswyd tr.me td.name a { font-weight: bold; }
       #aoc-tswyd .footnote { color: #666666; margin-top: 1.5em; padding-left: 1.5em; list-style: disc; }
     `;
     document.head.appendChild(style);
@@ -348,8 +348,16 @@
     });
   }
 
-  function headerRow(titles) {
-    return el('tr', {}, titles.map((t) => el('th', { textContent: t })));
+  // Medals for the three fastest times, with equal times (to the second) sharing a medal.
+  function timeMedals(results, time) {
+    const solved = results.filter((r) => time(r) !== null).sort((x, y) => time(x) - time(y));
+    const medals = new Map();
+    let rank = 0;
+    solved.forEach((r, i) => {
+      if (i === 0 || seconds(time(r)) !== seconds(time(solved[i - 1]))) rank = i + 1;
+      if (rank <= MEDALS.length) medals.set(r.id, MEDALS[rank - 1]);
+    });
+    return medals;
   }
 
   // The leaderboard JSON has no profile links or AoC++ status, so reuse the official list's name markup.
@@ -372,20 +380,35 @@
   function renderDay(results, memberId, names) {
     if (!results.length) return el('p', { className: 'quiet', textContent: 'Nobody has started this day yet.' });
 
+    const partB = (r) => (r.a !== null && r.b !== null ? r.b - r.a : null);
     const ranks = rankings(results, (r) => r.points);
+    const partAMedals = timeMedals(results, (r) => r.a);
+    const partBMedals = timeMedals(results, partB);
+
     const rows = results.map((r, i) => {
-      const time = (ms, className) =>
-        ms === null ? el('td', { className: 'num quiet', textContent: '—' }) : el('td', { className: `num ${className}`, textContent: formatDuration(ms) });
+      const time = (ms, className, medal = '') =>
+        ms === null
+          ? el('td', { className: 'num quiet', textContent: '—' })
+          : el('td', { className: `num ${className}` }, [formatDuration(ms), el('span', { className: 'medal', textContent: medal })]);
       return el('tr', { className: r.id === memberId ? 'me' : '' }, [
         el('td', { className: 'num', textContent: ranks[i].label }),
         el('td', { className: 'num', textContent: r.points ? String(r.points) : '' }),
         r.fallback ? nameCell(r.name, names, ' †', 'Counted from midnight EST') : nameCell(r.name, names),
-        r.a === null ? el('td', { className: 'num quiet', textContent: 'started' }) : time(r.a, 'part-a'),
-        time(r.b, 'part-b'),
-        r.a !== null && r.b !== null ? time(r.b - r.a, 'quiet') : el('td'),
+        r.a === null ? el('td', { className: 'num quiet', textContent: 'started' }) : time(r.a, 'part-a', partAMedals.get(r.id)),
+        time(partB(r), 'part-b', partBMedals.get(r.id)),
+        time(r.b, 'total'),
       ]);
     });
-    return el('table', {}, [headerRow(['#', 'Points', 'Name', 'Part A', 'Part B', 'Delta']), ...rows]);
+
+    const header = el('tr', {}, [
+      el('th', { textContent: '#' }),
+      el('th', { textContent: 'Points' }),
+      el('th', { textContent: 'Name' }),
+      el('th', { textContent: 'Part A', title: 'From first open to solving Part A' }),
+      el('th', { textContent: 'Part B', title: 'From solving Part A to solving Part B' }),
+      el('th', { textContent: 'Total', title: 'From first open to solving Part B' }),
+    ]);
+    return el('table', {}, [header, ...rows]);
   }
 
   function renderOverview(allTotals, eventDays, lastDay, memberId, names, dayLink) {
@@ -487,7 +510,7 @@
       } else {
         content.replaceChildren(
           renderDay(resultsByDay.get(selected), memberId, names),
-          renderFootnote([startNote, refreshNote, '† = Script not installed, so the time counts from midnight EST.']),
+          renderFootnote([startNote, refreshNote, '† = Script not installed this day, so the time counts from midnight EST.']),
         );
       }
     }

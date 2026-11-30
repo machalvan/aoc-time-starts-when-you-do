@@ -23,7 +23,7 @@ On Firefox, install [Tampermonkey for Firefox](https://addons.mozilla.org/firefo
 - Submit answers on the website as usual.
 - See the results at the top of your private leaderboard page:
   - **Overview**: each member's points per day (gold = both parts, silver = Part A only) and total score.
-  - **1, 2, 3, …**: each member's Part A and Part B times and points for that day.
+  - **1, 2, 3, …**: each member's points for that day, their Part A time (from first open), Part B time (from solving Part A) and total time, with medals for the three fastest in Part A and Part B.
 
 Days that unlocked before you installed the script count from midnight EST, and are marked with †.
 
