@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AoC Time Starts When You Do
 // @namespace    https://github.com/machalvan/aoc-time-starts-when-you-do
-// @version      2.7.0
+// @version      2.7.1
 // @description  Times your Advent of Code solves from when you first open each puzzle, and scores your private leaderboards by those times.
 // @author       Marcus Hansson
 // @homepageURL  https://github.com/machalvan/aoc-time-starts-when-you-do
@@ -66,8 +66,8 @@
       #aoc-tswyd .star-none { color: #333366; }
       #aoc-tswyd .star-locked { color: #333340; }
       #aoc-tswyd .quiet { color: #666666; }
-      /* AoC's font only ships in weight 300, so bold is drawn with a stroke instead. */
-      #aoc-tswyd tr.me td.name, #aoc-tswyd tr.me td.name a { -webkit-text-stroke: 0.04em currentColor; }
+      #aoc-tswyd tr.me td.name,
+      #aoc-tswyd tr.me td.name a:not(.supporter-badge):not(.sponsor-badge) { color: #ffffff; text-shadow: 0 0 5px #ffffff; }
       #aoc-tswyd .footnote { color: #666666; margin-top: 1.5em; padding-left: 1.5em; list-style: disc; }
     `;
     document.head.appendChild(style);
