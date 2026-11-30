@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AoC Time Starts When You Do
 // @namespace    https://github.com/machalvan/aoc-time-starts-when-you-do
-// @version      2.5.0
+// @version      2.6.0
 // @description  Times your Advent of Code solves from when you first open each puzzle, and scores your private leaderboards by those times.
 // @author       Marcus Hansson
 // @homepageURL  https://github.com/machalvan/aoc-time-starts-when-you-do
@@ -304,7 +304,9 @@
   }
 
   function overviewResults(resultsByDay, members) {
-    const totals = new Map(members.map((m) => [m.id, { id: m.id, name: memberName(m), score: 0, days: {}, starCount: 0 }]));
+    const totals = new Map(
+      members.map((m) => [m.id, { id: m.id, name: memberName(m), score: 0, totalTime: 0, days: {}, starCount: 0 }]),
+    );
     resultsByDay.forEach((results, day) => {
       const ranks = rankings(results, (r) => r.points);
       results.forEach((r, i) => {
@@ -313,6 +315,7 @@
         total.days[day] = { points: r.points, stars, medal: ranks[i].medal };
         total.score += r.points;
         total.starCount += stars;
+        if (r.b !== null) total.totalTime += r.b;
       });
     });
     return [...totals.values()].sort((x, y) => y.score - x.score || y.starCount - x.starCount || x.name.localeCompare(y.name));
@@ -384,6 +387,7 @@
     const ranks = rankings(results, (r) => r.points);
     const partAMedals = timeMedals(results, (r) => r.a);
     const partBMedals = timeMedals(results, partB);
+    const totalMedals = timeMedals(results, (r) => r.b);
 
     const rows = results.map((r, i) => {
       const time = (ms, className, medal = '') =>
@@ -393,20 +397,20 @@
       return el('tr', { className: r.id === memberId ? 'me' : '' }, [
         el('td', { className: 'num', textContent: ranks[i].label }),
         el('td', { className: 'num', textContent: r.points ? String(r.points) : '' }),
-        r.fallback ? nameCell(r.name, names, ' †', 'Counted from midnight EST') : nameCell(r.name, names),
         r.a === null ? el('td', { className: 'num quiet', textContent: 'started' }) : time(r.a, 'part-a', partAMedals.get(r.id)),
         time(partB(r), 'part-b', partBMedals.get(r.id)),
-        time(r.b, 'total'),
+        time(r.b, 'total', totalMedals.get(r.id)),
+        r.fallback ? nameCell(r.name, names, ' †', 'Counted from midnight EST') : nameCell(r.name, names),
       ]);
     });
 
     const header = el('tr', {}, [
       el('th', { textContent: '#' }),
       el('th', { textContent: 'Points' }),
-      el('th', { textContent: 'Name' }),
       el('th', { textContent: 'Part A', title: 'From first open to solving Part A' }),
       el('th', { textContent: 'Part B', title: 'From solving Part A to solving Part B' }),
       el('th', { textContent: 'Total', title: 'From first open to solving Part B' }),
+      el('th', { textContent: 'Name' }),
     ]);
     return el('table', {}, [header, ...rows]);
   }
@@ -421,6 +425,7 @@
     const header = el('tr', {}, [
       el('th', { textContent: '#' }),
       el('th', { className: 'num', textContent: 'Score' }),
+      el('th', { className: 'num', textContent: 'Total time', title: 'Sum of Total for every day with both parts solved' }),
       ...days.map((day) => el('th', { className: 'day' }, [day <= lastDay ? dayLink(day) : String(day)])),
       el('th', { textContent: 'Name' }),
     ]);
@@ -439,6 +444,9 @@
       el('tr', { className: t.id === memberId ? 'me' : '' }, [
         el('td', { className: 'num', textContent: ranks[i].label }),
         el('td', { className: 'num score', textContent: String(t.score) }),
+        t.totalTime
+          ? el('td', { className: 'num total', textContent: formatDuration(t.totalTime) })
+          : el('td', { className: 'num quiet', textContent: '—' }),
         ...days.map((day) => dayCell(t, day)),
         nameCell(t.name, names),
       ]),
