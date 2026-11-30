@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AoC Time Starts When You Do
 // @namespace    https://github.com/machalvan/aoc-time-starts-when-you-do
-// @version      2.0.0
+// @version      2.1.0
 // @description  Times your Advent of Code solves from when you first open each puzzle, and scores your private leaderboards by those times.
 // @author       Marcus Hansson
 // @homepageURL  https://github.com/machalvan/aoc-time-starts-when-you-do
@@ -56,14 +56,17 @@
       #aoc-tswyd table { border-collapse: collapse; }
       #aoc-tswyd th { color: #cccccc; font-weight: normal; text-align: left; padding: 0 2em 0.3em 0; }
       #aoc-tswyd td { padding: 0 2em 0 0; white-space: pre; }
-      #aoc-tswyd td.num { text-align: right; }
+      #aoc-tswyd td.num, #aoc-tswyd th.num { text-align: right; }
+      #aoc-tswyd th.day, #aoc-tswyd td.day { text-align: right; padding-right: 1em; }
+      #aoc-tswyd th.day a { text-decoration: none; }
+      #aoc-tswyd td.score { color: #ffffff; }
       #aoc-tswyd .part-a, #aoc-tswyd .star-a { color: #9999cc; }
       #aoc-tswyd .part-b, #aoc-tswyd .star-b { color: #ffff66; }
       #aoc-tswyd .star-none { color: #333366; }
       #aoc-tswyd .star-locked { color: #333340; }
       #aoc-tswyd .quiet { color: #666666; }
       #aoc-tswyd tr.me td.name { color: #ffffff; text-shadow: 0 0 5px #ffffff; }
-      #aoc-tswyd .footnote { color: #666666; margin-top: 1em; }
+      #aoc-tswyd .footnote { color: #666666; margin-top: 1.5em; padding-left: 1.5em; list-style: disc; }
     `;
     document.head.appendChild(style);
   }
@@ -78,7 +81,7 @@
       host.appendChild(badge);
     }
     badge.className = kind;
-    badge.textContent = text ? `[Time Starts When You Do: ${text}]` : '[Time Starts When You Do]';
+    badge.textContent = `[Time Starts When You Do: ${text}]`;
     badge.title = title;
   }
 
@@ -300,13 +303,14 @@
   }
 
   function overviewResults(resultsByDay, members) {
-    const totals = new Map(members.map((m) => [m.id, { id: m.id, name: memberName(m), score: 0, stars: {}, starCount: 0 }]));
+    const totals = new Map(members.map((m) => [m.id, { id: m.id, name: memberName(m), score: 0, days: {}, starCount: 0 }]));
     resultsByDay.forEach((results, day) => {
       for (const r of results) {
         const total = totals.get(r.id);
+        const stars = r.b !== null ? 2 : r.a !== null ? 1 : 0;
+        total.days[day] = { points: r.points, stars };
         total.score += r.points;
-        total.stars[day] = r.b !== null ? 2 : r.a !== null ? 1 : 0;
-        total.starCount += total.stars[day];
+        total.starCount += stars;
       }
     });
     return [...totals.values()].sort((x, y) => y.score - x.score || y.starCount - x.starCount || x.name.localeCompare(y.name));
@@ -360,22 +364,37 @@
     return el('table', {}, [headerRow(['#', 'Points', 'Name', 'Part A', 'Part B', 'B − A']), ...rows]);
   }
 
-  function renderOverview(totals, eventDays, lastDay, memberId) {
+  function renderOverview(totals, eventDays, lastDay, memberId, dayLink) {
     const ranks = rankLabels(totals, (t) => t.score);
-    const starClass = (t, day) => (day > lastDay ? 'star-locked' : ['star-none', 'star-a', 'star-b'][t.stars[day] ?? 0]);
+    const days = Array.from({ length: eventDays }, (_, i) => i + 1);
+
+    const header = el('tr', {}, [
+      el('th', { textContent: '#' }),
+      el('th', { textContent: 'Name' }),
+      ...days.map((day) => el('th', { className: 'day' }, [day <= lastDay ? dayLink(day) : String(day)])),
+      el('th', { className: 'num', textContent: 'Score' }),
+    ]);
+
+    const dayCell = (t, day) => {
+      if (day > lastDay) return el('td', { className: 'day star-locked', textContent: '' });
+      const result = t.days[day];
+      if (!result?.stars) return el('td', { className: 'day star-none', textContent: '·' });
+      return el('td', { className: `day ${result.stars === 2 ? 'star-b' : 'star-a'}`, textContent: String(result.points) });
+    };
+
     const rows = totals.map((t, i) =>
       el('tr', { className: t.id === memberId ? 'me' : '' }, [
         el('td', { className: 'num', textContent: ranks[i] }),
-        el('td', { className: 'num', textContent: String(t.score) }),
-        el(
-          'td',
-          { className: 'stars' },
-          Array.from({ length: eventDays }, (_, d) => el('span', { className: starClass(t, d + 1), textContent: '*', title: `Day ${d + 1}` })),
-        ),
         el('td', { className: 'name', textContent: t.name }),
+        ...days.map((day) => dayCell(t, day)),
+        el('td', { className: 'num score', textContent: String(t.score) }),
       ]),
     );
-    return el('table', {}, [headerRow(['#', 'Score', 'Stars', 'Name']), ...rows]);
+    return el('table', {}, [header, ...rows]);
+  }
+
+  function renderFootnote(items) {
+    return el('ul', { className: 'footnote' }, items.map((text) => el('li', { textContent: text })));
   }
 
   async function onLeaderboardPage(year, leaderboardId, memberId) {
@@ -409,15 +428,10 @@
     let selected = 'overview';
     const tabs = el('div', { className: 'tabs' });
     const content = el('div');
-    const footnote = el('p', {
-      className: 'footnote',
-      textContent:
-        `Points work like AoC's local score, but use the time since each member first opened the puzzle: ` +
-        `for each star, the fastest of ${members.length} members gets ${members.length} points, the next ${members.length - 1}, and so on. ` +
-        `† No recorded first open, so counted from midnight EST. ` +
-        `Official star times refresh at most every 15 minutes (last at ${new Date(leaderboard.fetchedAt).toLocaleTimeString()}); ` +
-        `solves made with the script show up immediately.`,
-    });
+    const pointsNote =
+      `Each star gives ${members.length} points to the fastest member, ${members.length - 1} to the next, and so on.`;
+    const startNote = 'Times count from when each member first opened the puzzle.';
+    const refreshNote = `AoC's star times refresh every 15 minutes (last at ${new Date(leaderboard.fetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}).`;
 
     function tab(value, label) {
       const link = el('a', { href: '#', textContent: label, className: value === selected ? 'selected' : '' });
@@ -436,15 +450,21 @@
           i + 1 <= lastDay ? tab(i + 1, String(i + 1)) : el('span', { textContent: String(i + 1) }),
         ),
       );
-      content.replaceChildren(
-        selected === 'overview'
-          ? renderOverview(totals, eventDays, lastDay, memberId)
-          : renderDay(resultsByDay.get(selected), memberId),
-      );
+      if (selected === 'overview') {
+        content.replaceChildren(
+          renderOverview(totals, eventDays, lastDay, memberId, (day) => tab(day, String(day))),
+          renderFootnote([startNote, pointsNote, 'Gold = both parts solved, silver = Part A only.', refreshNote]),
+        );
+      } else {
+        content.replaceChildren(
+          renderDay(resultsByDay.get(selected), memberId),
+          renderFootnote([startNote, pointsNote, '† No recorded first open, so counted from midnight EST.', refreshNote]),
+        );
+      }
     }
 
     render();
-    container.replaceChildren(container.firstChild, tabs, content, footnote);
+    container.replaceChildren(container.firstChild, tabs, content);
   }
 
   // ---------------------------------------------------------------------------
@@ -454,7 +474,7 @@
   async function main() {
     addStyles();
     if (!isLoggedIn()) {
-      setStatus('warn', 'log in', 'Log in to Advent of Code so the script knows who you are.');
+      setStatus('warn', 'Log in required', 'Log in to Advent of Code so the script knows who you are.');
       return;
     }
 
@@ -462,8 +482,8 @@
       console.warn(`${LOG_PREFIX} Member ID lookup failed`, e);
       return null;
     });
-    if (memberId) setStatus('ok', '', `Timing puzzles for AoC member #${memberId}.`);
-    else setStatus('warn', 'who are you?', 'Could not find your AoC member ID. Open the Settings page once, then reload.');
+    if (memberId) setStatus('ok', 'Enabled', `Timing puzzles for AoC member #${memberId}.`);
+    else setStatus('warn', 'Member ID not found', 'Could not find your AoC member ID. Open the Settings page once, then reload.');
 
     const path = location.pathname;
     let match;
@@ -478,12 +498,12 @@
       }
     } catch (e) {
       console.error(LOG_PREFIX, e);
-      setStatus('error', 'error', e.message);
+      setStatus('error', 'Error', e.message);
       return;
     }
 
     if (memberId && GM_getValue('queue', []).length) {
-      setStatus('warn', 'retrying', 'Could not reach the database. Times are saved and will be sent on your next page load.');
+      setStatus('warn', 'Retrying', 'Could not reach the database. Times are saved and will be sent on your next page load.');
     }
   }
 

@@ -13,7 +13,7 @@ A userscript for [Advent of Code](https://adventofcode.com) where your time star
 
 3. Open the install link and click **Install**:
    **<https://raw.githubusercontent.com/machalvan/aoc-time-starts-when-you-do/main/aoc-time-starts-when-you-do.user.js>**
-4. Go to [adventofcode.com](https://adventofcode.com) and log in. A green **[Time Starts When You Do]** appears in the header. Done.
+4. Go to [adventofcode.com](https://adventofcode.com) and log in. A green **[Time Starts When You Do: Enabled]** appears in the header. Done.
 
 On Firefox, install [Tampermonkey for Firefox](https://addons.mozilla.org/firefox/addon/tampermonkey/) and skip step 2.
 
@@ -22,7 +22,7 @@ On Firefox, install [Tampermonkey for Firefox](https://addons.mozilla.org/firefo
 - Open the puzzle in the browser that has the script, **before** looking at it anywhere else (phone, another browser, or a tool that downloads your input). Your time starts the first time you open it.
 - Submit answers on the website as usual.
 - See the results at the top of your private leaderboard page:
-  - **Overview**: total points and stars per member.
+  - **Overview**: each member's points per day (gold = both parts, silver = Part A only) and total score.
   - **1, 2, 3, …**: each member's Part A and Part B times and points for that day.
 
 Days that unlocked before you installed the script count from midnight EST, and are marked with †.
@@ -35,11 +35,11 @@ Points work like AoC's local score, but use the time since each member first ope
 
 | Badge | Meaning |
 | --- | --- |
-| `[Time Starts When You Do]` | Everything works. |
-| `[Time Starts When You Do: log in]` | Log in to Advent of Code. |
-| `[Time Starts When You Do: who are you?]` | Your AoC member ID wasn't found. Open the Settings page once, then reload. |
-| `[Time Starts When You Do: retrying]` | The database couldn't be reached. Your times are saved and sent on the next page load. |
-| `[Time Starts When You Do: error]` | Something went wrong. Hover over the badge for details. |
+| `[Time Starts When You Do: Enabled]` | Everything works. |
+| `[Time Starts When You Do: Log in required]` | Log in to Advent of Code. |
+| `[Time Starts When You Do: Member ID not found]` | Open the Settings page once, then reload. |
+| `[Time Starts When You Do: Retrying]` | The database couldn't be reached. Your times are saved and sent on the next page load. |
+| `[Time Starts When You Do: Error]` | Something went wrong. Hover over the badge for details. |
 
 ## Updates
 
