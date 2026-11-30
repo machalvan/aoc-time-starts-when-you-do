@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AoC Time Starts When You Do
 // @namespace    https://github.com/machalvan/aoc-time-starts-when-you-do
-// @version      2.7.1
+// @version      2.7.2
 // @description  Times your Advent of Code solves from when you first open each puzzle, and scores your private leaderboards by those times.
 // @author       Marcus Hansson
 // @homepageURL  https://github.com/machalvan/aoc-time-starts-when-you-do
@@ -469,10 +469,12 @@
 
     let leaderboard, dbRows;
     try {
-      [leaderboard, dbRows] = await Promise.all([
-        getLeaderboard(year, leaderboardId),
-        supabase(`puzzle_events?year=eq.${year}&select=member_id,day,opened_at,part1_at,part2_at`),
-      ]);
+      leaderboard = await getLeaderboard(year, leaderboardId);
+      // Supabase returns at most 1000 rows, so only ask for this leaderboard's members.
+      const memberIds = Object.values(leaderboard.data.members).map((m) => Number(m.id));
+      dbRows = await supabase(
+        `puzzle_events?year=eq.${year}&member_id=in.(${memberIds.join(',')})&select=member_id,day,opened_at,part1_at,part2_at`,
+      );
     } catch (e) {
       container.replaceChildren(container.firstChild, el('p', { className: 'quiet', textContent: `Could not load times: ${e.message}` }));
       throw e;
