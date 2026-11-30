@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AoC Time Starts When You Do
 // @namespace    https://github.com/machalvan/aoc-time-starts-when-you-do
-// @version      2.3.0
+// @version      2.4.0
 // @description  Times your Advent of Code solves from when you first open each puzzle, and scores your private leaderboards by those times.
 // @author       Marcus Hansson
 // @homepageURL  https://github.com/machalvan/aoc-time-starts-when-you-do
@@ -352,8 +352,24 @@
     return el('tr', {}, titles.map((t) => el('th', { textContent: t })));
   }
 
+  // The leaderboard JSON has no profile links or AoC++ status, so reuse the official list's name markup.
+  function officialNames() {
+    const names = new Map();
+    for (const node of document.querySelectorAll('.privboard-row .privboard-name')) {
+      const plain = node.cloneNode(true);
+      plain.querySelectorAll('.supporter-badge, .sponsor-badge').forEach((badge) => badge.remove());
+      names.set(plain.textContent.trim(), node);
+    }
+    return names;
+  }
 
-  function renderDay(results, memberId) {
+  function nameCell(name, names, suffix = '', title = '') {
+    const official = names.get(name);
+    const content = official ? [...official.cloneNode(true).childNodes] : [name];
+    return el('td', { className: 'name', title }, [...content, suffix]);
+  }
+
+  function renderDay(results, memberId, names) {
     if (!results.length) return el('p', { className: 'quiet', textContent: 'Nobody has started this day yet.' });
 
     const ranks = rankings(results, (r) => r.points);
@@ -363,24 +379,27 @@
       return el('tr', { className: r.id === memberId ? 'me' : '' }, [
         el('td', { className: 'num', textContent: ranks[i].label }),
         el('td', { className: 'num', textContent: r.points ? String(r.points) : '' }),
-        el('td', { className: 'name', textContent: r.fallback ? `${r.name} †` : r.name, title: r.fallback ? 'Counted from midnight EST' : '' }),
+        r.fallback ? nameCell(r.name, names, ' †', 'Counted from midnight EST') : nameCell(r.name, names),
         r.a === null ? el('td', { className: 'num quiet', textContent: 'started' }) : time(r.a, 'part-a'),
         time(r.b, 'part-b'),
         r.a !== null && r.b !== null ? time(r.b - r.a, 'quiet') : el('td'),
       ]);
     });
-    return el('table', {}, [headerRow(['#', 'Points', 'Name', 'Part A', 'Part B', 'B − A']), ...rows]);
+    return el('table', {}, [headerRow(['#', 'Points', 'Name', 'Part A', 'Part B', 'Delta']), ...rows]);
   }
 
-  function renderOverview(totals, eventDays, lastDay, memberId, dayLink) {
+  function renderOverview(allTotals, eventDays, lastDay, memberId, names, dayLink) {
+    const totals = allTotals.filter((t) => t.score > 0);
+    if (!totals.length) return el('p', { className: 'quiet', textContent: 'Nobody has any points yet.' });
+
     const ranks = rankings(totals, (t) => t.score);
     const days = Array.from({ length: eventDays }, (_, i) => i + 1);
 
     const header = el('tr', {}, [
       el('th', { textContent: '#' }),
-      el('th', { textContent: 'Name' }),
-      ...days.map((day) => el('th', { className: 'day' }, [day <= lastDay ? dayLink(day) : String(day)])),
       el('th', { className: 'num', textContent: 'Score' }),
+      ...days.map((day) => el('th', { className: 'day' }, [day <= lastDay ? dayLink(day) : String(day)])),
+      el('th', { textContent: 'Name' }),
     ]);
 
     const dayCell = (t, day) => {
@@ -396,9 +415,9 @@
     const rows = totals.map((t, i) =>
       el('tr', { className: t.id === memberId ? 'me' : '' }, [
         el('td', { className: 'num', textContent: ranks[i].label }),
-        el('td', { className: 'name', textContent: t.name }),
-        ...days.map((day) => dayCell(t, day)),
         el('td', { className: 'num score', textContent: String(t.score) }),
+        ...days.map((day) => dayCell(t, day)),
+        nameCell(t.name, names),
       ]),
     );
     return el('table', {}, [header, ...rows]);
@@ -435,6 +454,7 @@
     const resultsByDay = new Map();
     for (let day = 1; day <= lastDay; day++) resultsByDay.set(day, dayResults(year, day, members, rows));
     const totals = overviewResults(resultsByDay, members);
+    const names = officialNames();
 
     let selected = 'overview';
     const tabs = el('div', { className: 'tabs' });
@@ -461,17 +481,13 @@
       );
       if (selected === 'overview') {
         content.replaceChildren(
-          renderOverview(totals, eventDays, lastDay, memberId, (day) => tab(day, String(day))),
+          renderOverview(totals, eventDays, lastDay, memberId, names, (day) => tab(day, String(day))),
           renderFootnote([startNote, refreshNote]),
         );
       } else {
         content.replaceChildren(
-          renderDay(resultsByDay.get(selected), memberId),
-          renderFootnote([
-            startNote,
-            "† = No recorded start time (they don't use the script, or installed it after the puzzle unlocked), so the time counts from midnight EST.",
-            refreshNote,
-          ]),
+          renderDay(resultsByDay.get(selected), memberId, names),
+          renderFootnote([startNote, refreshNote, '† = Script not installed, so the time counts from midnight EST.']),
         );
       }
     }
