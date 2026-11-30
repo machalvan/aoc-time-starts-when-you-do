@@ -1,16 +1,16 @@
 // ==UserScript==
-// @name         AoC personal timer
-// @namespace    https://github.com/machalvan/aoc-personal-timer
-// @version      1.1.0
-// @description  Times your Advent of Code solves from when you first open each puzzle, and shows everyone's times on your private leaderboards.
+// @name         AoC Time Starts When You Do
+// @namespace    https://github.com/machalvan/aoc-time-starts-when-you-do
+// @version      2.0.0
+// @description  Times your Advent of Code solves from when you first open each puzzle, and scores your private leaderboards by those times.
 // @author       Marcus Hansson
-// @homepageURL  https://github.com/machalvan/aoc-personal-timer
+// @homepageURL  https://github.com/machalvan/aoc-time-starts-when-you-do
 // @match        https://adventofcode.com/*
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @run-at       document-end
-// @updateURL    https://raw.githubusercontent.com/machalvan/aoc-personal-timer/main/aoc-timer.user.js
-// @downloadURL  https://raw.githubusercontent.com/machalvan/aoc-personal-timer/main/aoc-timer.user.js
+// @updateURL    https://raw.githubusercontent.com/machalvan/aoc-time-starts-when-you-do/main/aoc-time-starts-when-you-do.user.js
+// @downloadURL  https://raw.githubusercontent.com/machalvan/aoc-time-starts-when-you-do/main/aoc-time-starts-when-you-do.user.js
 // ==/UserScript==
 
 (function () {
@@ -25,6 +25,7 @@
   const LEADERBOARD_CACHE_MS = 15 * 60 * 1000;
   const MEMBER_LOOKUP_THROTTLE_MS = 10 * 60 * 1000;
 
+  const LOG_PREFIX = '[AoC Time Starts When You Do]';
   const LEADERBOARD_PATH = /^\/(\d{4})\/leaderboard\/private\/view\/(\d+)\/?$/;
 
   if (!GM_getValue('firstRunAt')) GM_setValue('firstRunAt', Date.now());
@@ -42,40 +43,42 @@
   function addStyles() {
     const style = document.createElement('style');
     style.textContent = `
-      #aoc-timer-badge { margin-left: 1em; white-space: nowrap; cursor: help; }
-      #aoc-timer-badge.ok { color: #009900; }
-      #aoc-timer-badge.warn { color: #ffff66; }
-      #aoc-timer-badge.error { color: #ff6666; }
-      #aoc-timer { margin-bottom: 3em; }
-      #aoc-timer h2 { color: #ffffff; font-size: 1em; font-weight: normal; margin-bottom: 1em; }
-      #aoc-timer .days { margin-bottom: 1em; }
-      #aoc-timer .days a { margin-right: 0.5em; text-decoration: none; }
-      #aoc-timer .days a.selected { color: #ffff66; text-shadow: 0 0 5px #ffff66; }
-      #aoc-timer .days span { color: #333340; margin-right: 0.5em; }
-      #aoc-timer table { border-collapse: collapse; }
-      #aoc-timer th { color: #cccccc; font-weight: normal; text-align: left; padding: 0 2em 0.3em 0; }
-      #aoc-timer td { padding: 0 2em 0 0; white-space: pre; }
-      #aoc-timer td.num { text-align: right; }
-      #aoc-timer .part-a { color: #9999cc; }
-      #aoc-timer .part-b { color: #ffff66; }
-      #aoc-timer .quiet { color: #666666; }
-      #aoc-timer tr.me td.name { color: #ffffff; text-shadow: 0 0 5px #ffffff; }
-      #aoc-timer .footnote { color: #666666; margin-top: 1em; }
+      #aoc-tswyd-badge { margin-left: 1em; white-space: nowrap; cursor: help; }
+      #aoc-tswyd-badge.ok { color: #009900; }
+      #aoc-tswyd-badge.warn { color: #ffff66; }
+      #aoc-tswyd-badge.error { color: #ff6666; }
+      #aoc-tswyd { margin-bottom: 3em; }
+      #aoc-tswyd h2 { color: #ffffff; font-size: 1em; font-weight: normal; margin-bottom: 1em; }
+      #aoc-tswyd .tabs { margin-bottom: 1em; }
+      #aoc-tswyd .tabs a { margin-right: 0.5em; text-decoration: none; }
+      #aoc-tswyd .tabs a.selected { color: #ffff66; text-shadow: 0 0 5px #ffff66; }
+      #aoc-tswyd .tabs span { color: #333340; margin-right: 0.5em; }
+      #aoc-tswyd table { border-collapse: collapse; }
+      #aoc-tswyd th { color: #cccccc; font-weight: normal; text-align: left; padding: 0 2em 0.3em 0; }
+      #aoc-tswyd td { padding: 0 2em 0 0; white-space: pre; }
+      #aoc-tswyd td.num { text-align: right; }
+      #aoc-tswyd .part-a, #aoc-tswyd .star-a { color: #9999cc; }
+      #aoc-tswyd .part-b, #aoc-tswyd .star-b { color: #ffff66; }
+      #aoc-tswyd .star-none { color: #333366; }
+      #aoc-tswyd .star-locked { color: #333340; }
+      #aoc-tswyd .quiet { color: #666666; }
+      #aoc-tswyd tr.me td.name { color: #ffffff; text-shadow: 0 0 5px #ffffff; }
+      #aoc-tswyd .footnote { color: #666666; margin-top: 1em; }
     `;
     document.head.appendChild(style);
   }
 
   function setStatus(kind, text, title) {
-    let badge = document.getElementById('aoc-timer-badge');
+    let badge = document.getElementById('aoc-tswyd-badge');
     if (!badge) {
       const host = document.querySelector('header > div');
       if (!host) return;
       badge = document.createElement('span');
-      badge.id = 'aoc-timer-badge';
+      badge.id = 'aoc-tswyd-badge';
       host.appendChild(badge);
     }
     badge.className = kind;
-    badge.textContent = `[${text}]`;
+    badge.textContent = text ? `[Time Starts When You Do: ${text}]` : '[Time Starts When You Do]';
     badge.title = title;
   }
 
@@ -135,7 +138,7 @@
         await rpc(fn, args);
       } catch (e) {
         if (e.retryable) break;
-        console.warn('[AoC timer] Dropping failed request', fn, args, e);
+        console.warn(`${LOG_PREFIX} Dropping failed request`, fn, args, e);
       }
       queue.shift();
       GM_setValue('queue', queue);
@@ -249,6 +252,23 @@
     return ts ? ts * 1000 : null;
   }
 
+  const memberName = (member) => member.name || `(anonymous user #${member.id})`;
+  const seconds = (ms) => Math.floor(ms / 1000);
+
+  // Same as AoC's local score: for each star, the fastest of N members gets N points,
+  // the next N - 1, and so on. Equal times (to the second) get equal points.
+  function awardPoints(results, memberCount) {
+    for (const part of ['a', 'b']) {
+      const solved = results.filter((r) => r[part] !== null).sort((x, y) => x[part] - y[part]);
+      let rank = 0;
+      solved.forEach((r, i) => {
+        if (i > 0 && seconds(r[part]) !== seconds(solved[i - 1][part])) rank = i;
+        r[`${part}Points`] = memberCount - rank;
+      });
+    }
+    for (const r of results) r.points = (r.aPoints ?? 0) + (r.bPoints ?? 0);
+  }
+
   function dayResults(year, day, members, rows) {
     const unlock = unlockAt(year, day);
     const results = [];
@@ -263,19 +283,33 @@
       const start = fallback ? unlock : opened;
       results.push({
         id: member.id,
-        name: member.name || `(anonymous user #${member.id})`,
+        name: memberName(member),
         fallback,
         a: partA !== null ? partA - start : null,
         b: partB !== null ? partB - start : null,
       });
     }
+    awardPoints(results, members.length);
 
-    const rank = (r) => (r.b !== null ? [0, r.b] : r.a !== null ? [1, r.a] : [2, 0]);
+    const order = (r) => (r.b !== null ? [0, r.b] : r.a !== null ? [1, r.a] : [2, 0]);
     return results.sort((x, y) => {
-      const [gx, vx] = rank(x);
-      const [gy, vy] = rank(y);
-      return gx - gy || vx - vy || x.name.localeCompare(y.name);
+      const [gx, vx] = order(x);
+      const [gy, vy] = order(y);
+      return y.points - x.points || gx - gy || vx - vy || x.name.localeCompare(y.name);
     });
+  }
+
+  function overviewResults(resultsByDay, members) {
+    const totals = new Map(members.map((m) => [m.id, { id: m.id, name: memberName(m), score: 0, stars: {}, starCount: 0 }]));
+    resultsByDay.forEach((results, day) => {
+      for (const r of results) {
+        const total = totals.get(r.id);
+        total.score += r.points;
+        total.stars[day] = r.b !== null ? 2 : r.a !== null ? 1 : 0;
+        total.starCount += total.stars[day];
+      }
+    });
+    return [...totals.values()].sort((x, y) => y.score - x.score || y.starCount - x.starCount || x.name.localeCompare(y.name));
   }
 
   function formatDuration(ms) {
@@ -294,27 +328,59 @@
     return node;
   }
 
-  function renderTable(results, memberId) {
+  // Rank labels like AoC: tied entries share the rank of the first one, shown only once.
+  function rankLabels(items, score) {
+    return items.map((item, i) => {
+      if (!score(item)) return '';
+      if (i > 0 && score(items[i - 1]) === score(item)) return '';
+      return `${i + 1})`;
+    });
+  }
+
+  function headerRow(titles) {
+    return el('tr', {}, titles.map((t) => el('th', { textContent: t })));
+  }
+
+  function renderDay(results, memberId) {
     if (!results.length) return el('p', { className: 'quiet', textContent: 'Nobody has started this day yet.' });
 
-    const header = el('tr', {}, ['#', 'Name', 'Part A', 'Part B', 'B − A'].map((t) => el('th', { textContent: t })));
+    const ranks = rankLabels(results, (r) => r.points);
     const rows = results.map((r, i) => {
       const time = (ms, className) =>
         ms === null ? el('td', { className: 'num quiet', textContent: '—' }) : el('td', { className: `num ${className}`, textContent: formatDuration(ms) });
       return el('tr', { className: r.id === memberId ? 'me' : '' }, [
-        el('td', { className: 'num', textContent: r.a !== null ? `${i + 1})` : '' }),
+        el('td', { className: 'num', textContent: ranks[i] }),
+        el('td', { className: 'num', textContent: r.points ? String(r.points) : '' }),
         el('td', { className: 'name', textContent: r.fallback ? `${r.name} †` : r.name, title: r.fallback ? 'Counted from midnight EST' : '' }),
         r.a === null ? el('td', { className: 'num quiet', textContent: 'started' }) : time(r.a, 'part-a'),
         time(r.b, 'part-b'),
         r.a !== null && r.b !== null ? time(r.b - r.a, 'quiet') : el('td'),
       ]);
     });
-    return el('table', {}, [header, ...rows]);
+    return el('table', {}, [headerRow(['#', 'Points', 'Name', 'Part A', 'Part B', 'B − A']), ...rows]);
+  }
+
+  function renderOverview(totals, eventDays, lastDay, memberId) {
+    const ranks = rankLabels(totals, (t) => t.score);
+    const starClass = (t, day) => (day > lastDay ? 'star-locked' : ['star-none', 'star-a', 'star-b'][t.stars[day] ?? 0]);
+    const rows = totals.map((t, i) =>
+      el('tr', { className: t.id === memberId ? 'me' : '' }, [
+        el('td', { className: 'num', textContent: ranks[i] }),
+        el('td', { className: 'num', textContent: String(t.score) }),
+        el(
+          'td',
+          { className: 'stars' },
+          Array.from({ length: eventDays }, (_, d) => el('span', { className: starClass(t, d + 1), textContent: '*', title: `Day ${d + 1}` })),
+        ),
+        el('td', { className: 'name', textContent: t.name }),
+      ]),
+    );
+    return el('table', {}, [headerRow(['#', 'Score', 'Stars', 'Name']), ...rows]);
   }
 
   async function onLeaderboardPage(year, leaderboardId, memberId) {
-    const container = el('div', { id: 'aoc-timer' }, [
-      el('h2', { textContent: '--- Personal solve times (from first open) ---' }),
+    const container = el('div', { id: 'aoc-tswyd' }, [
+      el('h2', { textContent: '--- AoC Time Starts When You Do ---' }),
       el('p', { className: 'quiet', textContent: 'Loading…' }),
     ]);
     document.querySelector('main')?.prepend(container);
@@ -332,41 +398,53 @@
 
     const members = Object.values(leaderboard.data.members);
     const rows = new Map(dbRows.map((r) => [`${r.member_id}:${r.day}`, r]));
-    const lastDay = Math.min(
-      daysInEvent(year),
-      Math.max(1, ...Array.from({ length: 25 }, (_, i) => i + 1).filter((d) => unlockAt(year, d) <= Date.now())),
-    );
-    let selectedDay = lastDay;
+    const eventDays = daysInEvent(year);
+    let lastDay = 0;
+    while (lastDay < eventDays && unlockAt(year, lastDay + 1) <= Date.now()) lastDay++;
 
-    const days = el('div', { className: 'days' });
+    const resultsByDay = new Map();
+    for (let day = 1; day <= lastDay; day++) resultsByDay.set(day, dayResults(year, day, members, rows));
+    const totals = overviewResults(resultsByDay, members);
+
+    let selected = 'overview';
+    const tabs = el('div', { className: 'tabs' });
     const content = el('div');
     const footnote = el('p', {
       className: 'footnote',
       textContent:
+        `Points work like AoC's local score, but use the time since each member first opened the puzzle: ` +
+        `for each star, the fastest of ${members.length} members gets ${members.length} points, the next ${members.length - 1}, and so on. ` +
         `† No recorded first open, so counted from midnight EST. ` +
         `Official star times refresh at most every 15 minutes (last at ${new Date(leaderboard.fetchedAt).toLocaleTimeString()}); ` +
-        `solves made with the timer show up immediately.`,
+        `solves made with the script show up immediately.`,
     });
 
+    function tab(value, label) {
+      const link = el('a', { href: '#', textContent: label, className: value === selected ? 'selected' : '' });
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        selected = value;
+        render();
+      });
+      return link;
+    }
+
     function render() {
-      days.replaceChildren(
-        ...Array.from({ length: daysInEvent(year) }, (_, i) => {
-          const day = i + 1;
-          if (day > lastDay) return el('span', { textContent: String(day) });
-          const link = el('a', { href: '#', textContent: String(day), className: day === selectedDay ? 'selected' : '' });
-          link.addEventListener('click', (e) => {
-            e.preventDefault();
-            selectedDay = day;
-            render();
-          });
-          return link;
-        }),
+      tabs.replaceChildren(
+        tab('overview', '[Overview]'),
+        ...Array.from({ length: eventDays }, (_, i) =>
+          i + 1 <= lastDay ? tab(i + 1, String(i + 1)) : el('span', { textContent: String(i + 1) }),
+        ),
       );
-      content.replaceChildren(renderTable(dayResults(year, selectedDay, members, rows), memberId));
+      content.replaceChildren(
+        selected === 'overview'
+          ? renderOverview(totals, eventDays, lastDay, memberId)
+          : renderDay(resultsByDay.get(selected), memberId),
+      );
     }
 
     render();
-    container.replaceChildren(container.firstChild, days, content, footnote);
+    container.replaceChildren(container.firstChild, tabs, content, footnote);
   }
 
   // ---------------------------------------------------------------------------
@@ -376,16 +454,16 @@
   async function main() {
     addStyles();
     if (!isLoggedIn()) {
-      setStatus('warn', 'timer: log in', 'Log in to Advent of Code so the timer knows who you are.');
+      setStatus('warn', 'log in', 'Log in to Advent of Code so the script knows who you are.');
       return;
     }
 
     const memberId = await getMemberId().catch((e) => {
-      console.warn('[AoC timer] Member ID lookup failed', e);
+      console.warn(`${LOG_PREFIX} Member ID lookup failed`, e);
       return null;
     });
-    if (memberId) setStatus('ok', 'timer on', `Timing puzzles for AoC member #${memberId}.`);
-    else setStatus('warn', 'timer: who are you?', 'Could not find your AoC member ID. Open the Settings page once, then reload.');
+    if (memberId) setStatus('ok', '', `Timing puzzles for AoC member #${memberId}.`);
+    else setStatus('warn', 'who are you?', 'Could not find your AoC member ID. Open the Settings page once, then reload.');
 
     const path = location.pathname;
     let match;
@@ -399,13 +477,13 @@
         await onLeaderboardPage(Number(match[1]), match[2], memberId);
       }
     } catch (e) {
-      console.error('[AoC timer]', e);
-      setStatus('error', 'timer: error', e.message);
+      console.error(LOG_PREFIX, e);
+      setStatus('error', 'error', e.message);
       return;
     }
 
     if (memberId && GM_getValue('queue', []).length) {
-      setStatus('warn', 'timer: retrying', 'Could not reach the timer database. Times are saved and will be sent on your next page load.');
+      setStatus('warn', 'retrying', 'Could not reach the database. Times are saved and will be sent on your next page load.');
     }
   }
 

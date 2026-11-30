@@ -1,4 +1,4 @@
--- AoC personal timer schema.
+-- AoC Time Starts When You Do schema.
 -- Run once in the Supabase dashboard: SQL Editor -> New query -> paste -> Run.
 -- Safe to re-run.
 

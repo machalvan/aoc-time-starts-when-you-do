@@ -1,6 +1,6 @@
-# AoC personal timer
+# AoC Time Starts When You Do
 
-A userscript that times your [Advent of Code](https://adventofcode.com) solves from when **you** first open each puzzle, instead of from midnight EST. Everyone's times show up at the top of any private leaderboard page. Members who don't use the script are counted from midnight.
+A userscript for [Advent of Code](https://adventofcode.com) where your time starts when **you** first open each puzzle, instead of at midnight EST. Every private leaderboard page gets an extra section with points, an overview and per-day times based on that. Members who don't use the script are counted from midnight.
 
 ## Install (2 minutes)
 
@@ -12,28 +12,34 @@ A userscript that times your [Advent of Code](https://adventofcode.com) solves f
    ```
 
 3. Open the install link and click **Install**:
-   **<https://raw.githubusercontent.com/machalvan/aoc-personal-timer/main/aoc-timer.user.js>**
-4. Go to [adventofcode.com](https://adventofcode.com) and log in. A green **[timer on]** appears in the header. Done.
+   **<https://raw.githubusercontent.com/machalvan/aoc-time-starts-when-you-do/main/aoc-time-starts-when-you-do.user.js>**
+4. Go to [adventofcode.com](https://adventofcode.com) and log in. A green **[Time Starts When You Do]** appears in the header. Done.
 
 On Firefox, install [Tampermonkey for Firefox](https://addons.mozilla.org/firefox/addon/tampermonkey/) and skip step 2.
 
 ## Every day
 
-- Open the puzzle in the browser that has the script, **before** looking at it anywhere else (phone, another browser, or a tool that downloads your input). Your timer starts the first time you open it.
+- Open the puzzle in the browser that has the script, **before** looking at it anywhere else (phone, another browser, or a tool that downloads your input). Your time starts the first time you open it.
 - Submit answers on the website as usual.
-- See everyone's times at the top of your private leaderboard page.
+- See the results at the top of your private leaderboard page:
+  - **Overview**: total points and stars per member.
+  - **1, 2, 3, …**: each member's Part A and Part B times and points for that day.
 
 Days that unlocked before you installed the script count from midnight EST, and are marked with †.
+
+## Points
+
+Points work like AoC's local score, but use the time since each member first opened the puzzle instead of the time since midnight. For each star, the fastest of the leaderboard's N members gets N points, the next N − 1, and so on. Part B is timed from the same start as Part A.
 
 ## Badge
 
 | Badge | Meaning |
 | --- | --- |
-| `[timer on]` | Everything works. |
-| `[timer: log in]` | Log in to Advent of Code. |
-| `[timer: who are you?]` | Your AoC member ID wasn't found. Open the Settings page once, then reload. |
-| `[timer: retrying]` | The database couldn't be reached. Your times are saved and sent on the next page load. |
-| `[timer: error]` | Something went wrong. Hover over the badge for details. |
+| `[Time Starts When You Do]` | Everything works. |
+| `[Time Starts When You Do: log in]` | Log in to Advent of Code. |
+| `[Time Starts When You Do: who are you?]` | Your AoC member ID wasn't found. Open the Settings page once, then reload. |
+| `[Time Starts When You Do: retrying]` | The database couldn't be reached. Your times are saved and sent on the next page load. |
+| `[Time Starts When You Do: error]` | Something went wrong. Hover over the badge for details. |
 
 ## Updates
 
@@ -52,7 +58,7 @@ It's trust-based: nothing stops someone from looking at a puzzle elsewhere first
 
 1. Create a free project at [supabase.com](https://supabase.com).
 2. In the dashboard, open *SQL Editor*, paste [`supabase/schema.sql`](supabase/schema.sql) and run it.
-3. In `aoc-timer.user.js`, fill in `CONFIG`:
+3. In `aoc-time-starts-when-you-do.user.js`, fill in `CONFIG`:
    - `supabaseUrl`: *Project Settings* → *Data API* → Project URL.
    - `supabaseKey`: *Project Settings* → *API Keys* → the publishable key (or the legacy `anon` key).
 4. Bump `@version` whenever you change the script, then push to `main`. Tampermonkey only updates when the version increases.
