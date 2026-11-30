@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AoC Time Starts When You Do
 // @namespace    https://github.com/machalvan/aoc-time-starts-when-you-do
-// @version      2.6.0
+// @version      2.7.0
 // @description  Times your Advent of Code solves from when you first open each puzzle, and scores your private leaderboards by those times.
 // @author       Marcus Hansson
 // @homepageURL  https://github.com/machalvan/aoc-time-starts-when-you-do
@@ -66,7 +66,8 @@
       #aoc-tswyd .star-none { color: #333366; }
       #aoc-tswyd .star-locked { color: #333340; }
       #aoc-tswyd .quiet { color: #666666; }
-      #aoc-tswyd tr.me td.name, #aoc-tswyd tr.me td.name a { font-weight: bold; }
+      /* AoC's font only ships in weight 300, so bold is drawn with a stroke instead. */
+      #aoc-tswyd tr.me td.name, #aoc-tswyd tr.me td.name a { -webkit-text-stroke: 0.04em currentColor; }
       #aoc-tswyd .footnote { color: #666666; margin-top: 1.5em; padding-left: 1.5em; list-style: disc; }
     `;
     document.head.appendChild(style);
@@ -175,7 +176,7 @@
     if (!userName || !leaderboard) return null;
     const { data } = await getLeaderboard(Number(leaderboard[1]), leaderboard[2]);
     const matches = Object.values(data.members).filter((m) => m.name === userName);
-    return matches.length === 1 ? matches[0].id : null;
+    return matches.length === 1 ? Number(matches[0].id) : null;
   }
 
   async function getMemberId() {
@@ -257,6 +258,7 @@
   }
 
   const memberName = (member) => member.name || `(anonymous user #${member.id})`;
+  const isMe = (id, memberId) => memberId != null && String(id) === String(memberId);
   const seconds = (ms) => Math.floor(ms / 1000);
 
   // Same as AoC's local score: for each star, the fastest of N members gets N points,
@@ -394,23 +396,23 @@
         ms === null
           ? el('td', { className: 'num quiet', textContent: '—' })
           : el('td', { className: `num ${className}` }, [formatDuration(ms), el('span', { className: 'medal', textContent: medal })]);
-      return el('tr', { className: r.id === memberId ? 'me' : '' }, [
+      return el('tr', { className: isMe(r.id, memberId) ? 'me' : '' }, [
         el('td', { className: 'num', textContent: ranks[i].label }),
+        r.fallback ? nameCell(r.name, names, ' †', 'Counted from midnight EST') : nameCell(r.name, names),
         el('td', { className: 'num', textContent: r.points ? String(r.points) : '' }),
         r.a === null ? el('td', { className: 'num quiet', textContent: 'started' }) : time(r.a, 'part-a', partAMedals.get(r.id)),
         time(partB(r), 'part-b', partBMedals.get(r.id)),
         time(r.b, 'total', totalMedals.get(r.id)),
-        r.fallback ? nameCell(r.name, names, ' †', 'Counted from midnight EST') : nameCell(r.name, names),
       ]);
     });
 
     const header = el('tr', {}, [
       el('th', { textContent: '#' }),
+      el('th', { textContent: 'Name' }),
       el('th', { textContent: 'Points' }),
       el('th', { textContent: 'Part A', title: 'From first open to solving Part A' }),
       el('th', { textContent: 'Part B', title: 'From solving Part A to solving Part B' }),
       el('th', { textContent: 'Total', title: 'From first open to solving Part B' }),
-      el('th', { textContent: 'Name' }),
     ]);
     return el('table', {}, [header, ...rows]);
   }
@@ -424,10 +426,10 @@
 
     const header = el('tr', {}, [
       el('th', { textContent: '#' }),
+      el('th', { textContent: 'Name' }),
       el('th', { className: 'num', textContent: 'Score' }),
       el('th', { className: 'num', textContent: 'Total time', title: 'Sum of Total for every day with both parts solved' }),
       ...days.map((day) => el('th', { className: 'day' }, [day <= lastDay ? dayLink(day) : String(day)])),
-      el('th', { textContent: 'Name' }),
     ]);
 
     const dayCell = (t, day) => {
@@ -441,14 +443,14 @@
     };
 
     const rows = totals.map((t, i) =>
-      el('tr', { className: t.id === memberId ? 'me' : '' }, [
+      el('tr', { className: isMe(t.id, memberId) ? 'me' : '' }, [
         el('td', { className: 'num', textContent: ranks[i].label }),
+        nameCell(t.name, names),
         el('td', { className: 'num score', textContent: String(t.score) }),
         t.totalTime
           ? el('td', { className: 'num total', textContent: formatDuration(t.totalTime) })
           : el('td', { className: 'num quiet', textContent: '—' }),
         ...days.map((day) => dayCell(t, day)),
-        nameCell(t.name, names),
       ]),
     );
     return el('table', {}, [header, ...rows]);
