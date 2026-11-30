@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AoC Time Starts When You Do
 // @namespace    https://github.com/machalvan/aoc-time-starts-when-you-do
-// @version      2.2.0
+// @version      2.3.0
 // @description  Times your Advent of Code solves from when you first open each puzzle, and scores your private leaderboards by those times.
 // @author       Marcus Hansson
 // @homepageURL  https://github.com/machalvan/aoc-time-starts-when-you-do
@@ -60,7 +60,7 @@
       #aoc-tswyd th.day, #aoc-tswyd td.day { text-align: right; padding-right: 1em; }
       #aoc-tswyd th.day a { text-decoration: none; }
       #aoc-tswyd td.score { color: #ffffff; }
-      #aoc-tswyd td.medal { padding-right: 0.5em; }
+      #aoc-tswyd td.day .medal { display: inline-block; width: 1.5em; text-align: center; }
       #aoc-tswyd .part-a, #aoc-tswyd .star-a { color: #9999cc; }
       #aoc-tswyd .part-b, #aoc-tswyd .star-b { color: #ffff66; }
       #aoc-tswyd .star-none { color: #333366; }
@@ -306,13 +306,14 @@
   function overviewResults(resultsByDay, members) {
     const totals = new Map(members.map((m) => [m.id, { id: m.id, name: memberName(m), score: 0, days: {}, starCount: 0 }]));
     resultsByDay.forEach((results, day) => {
-      for (const r of results) {
+      const ranks = rankings(results, (r) => r.points);
+      results.forEach((r, i) => {
         const total = totals.get(r.id);
         const stars = r.b !== null ? 2 : r.a !== null ? 1 : 0;
-        total.days[day] = { points: r.points, stars };
+        total.days[day] = { points: r.points, stars, medal: ranks[i].medal };
         total.score += r.points;
         total.starCount += stars;
-      }
+      });
     });
     return [...totals.values()].sort((x, y) => y.score - x.score || y.starCount - x.starCount || x.name.localeCompare(y.name));
   }
@@ -351,10 +352,6 @@
     return el('tr', {}, titles.map((t) => el('th', { textContent: t })));
   }
 
-  const rankCells = ({ label, medal }) => [
-    el('td', { className: 'num', textContent: label }),
-    el('td', { className: 'medal', textContent: medal }),
-  ];
 
   function renderDay(results, memberId) {
     if (!results.length) return el('p', { className: 'quiet', textContent: 'Nobody has started this day yet.' });
@@ -364,7 +361,7 @@
       const time = (ms, className) =>
         ms === null ? el('td', { className: 'num quiet', textContent: '—' }) : el('td', { className: `num ${className}`, textContent: formatDuration(ms) });
       return el('tr', { className: r.id === memberId ? 'me' : '' }, [
-        ...rankCells(ranks[i]),
+        el('td', { className: 'num', textContent: ranks[i].label }),
         el('td', { className: 'num', textContent: r.points ? String(r.points) : '' }),
         el('td', { className: 'name', textContent: r.fallback ? `${r.name} †` : r.name, title: r.fallback ? 'Counted from midnight EST' : '' }),
         r.a === null ? el('td', { className: 'num quiet', textContent: 'started' }) : time(r.a, 'part-a'),
@@ -372,7 +369,7 @@
         r.a !== null && r.b !== null ? time(r.b - r.a, 'quiet') : el('td'),
       ]);
     });
-    return el('table', {}, [headerRow(['#', '', 'Points', 'Name', 'Part A', 'Part B', 'B − A']), ...rows]);
+    return el('table', {}, [headerRow(['#', 'Points', 'Name', 'Part A', 'Part B', 'B − A']), ...rows]);
   }
 
   function renderOverview(totals, eventDays, lastDay, memberId, dayLink) {
@@ -381,7 +378,6 @@
 
     const header = el('tr', {}, [
       el('th', { textContent: '#' }),
-      el('th'),
       el('th', { textContent: 'Name' }),
       ...days.map((day) => el('th', { className: 'day' }, [day <= lastDay ? dayLink(day) : String(day)])),
       el('th', { className: 'num', textContent: 'Score' }),
@@ -391,12 +387,15 @@
       if (day > lastDay) return el('td', { className: 'day star-locked', textContent: '' });
       const result = t.days[day];
       if (!result?.stars) return el('td', { className: 'day star-none', textContent: '·' });
-      return el('td', { className: `day ${result.stars === 2 ? 'star-b' : 'star-a'}`, textContent: String(result.points) });
+      return el('td', { className: `day ${result.stars === 2 ? 'star-b' : 'star-a'}` }, [
+        String(result.points),
+        el('span', { className: 'medal', textContent: result.medal }),
+      ]);
     };
 
     const rows = totals.map((t, i) =>
       el('tr', { className: t.id === memberId ? 'me' : '' }, [
-        ...rankCells(ranks[i]),
+        el('td', { className: 'num', textContent: ranks[i].label }),
         el('td', { className: 'name', textContent: t.name }),
         ...days.map((day) => dayCell(t, day)),
         el('td', { className: 'num score', textContent: String(t.score) }),
@@ -468,7 +467,11 @@
       } else {
         content.replaceChildren(
           renderDay(resultsByDay.get(selected), memberId),
-          renderFootnote([startNote, '† No recorded first open, so counted from midnight EST.', refreshNote]),
+          renderFootnote([
+            startNote,
+            "† = No recorded start time (they don't use the script, or installed it after the puzzle unlocked), so the time counts from midnight EST.",
+            refreshNote,
+          ]),
         );
       }
     }
